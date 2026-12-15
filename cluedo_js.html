@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cluedo – Notizblatt</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6b6b70;
+    --accent: #b3261e;
+    --line: #d6d1c4;
+    --done: #2e7d32;
+    --base: 17px;
+  }
+  body.dark {
+    --bg: #161618;
+    --card: #222226;
+    --text: #f2f2f4;
+    --muted: #9a9aa2;
+    --accent: #ff6b5e;
+    --line: #3a3a40;
+    --done: #66bb6a;
+  }
+  body.gross { --base: 21px; }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: var(--base);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    padding: 0.6rem 1rem;
+  }
+  header h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.2rem;
+    color: var(--accent);
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .btn {
+    padding: 0.5rem 0.8rem;
+    min-height: 44px;
+  }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn.danger { color: var(--accent); }
+
+  .tabs {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.6rem 1rem 0;
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    background: var(--bg);
+  }
+  .tab {
+    flex: 1;
+    min-height: 48px;
+    font-weight: 600;
+  }
+  .tab[aria-selected="true"] {
+    border-color: var(--accent);
+    border-width: 2px;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    padding: 1rem;
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.8rem;
+  }
+  .panel h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .count {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-weight: normal;
+  }
+
+  .entry {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    min-height: 46px;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+  }
+  .entry:last-child { border-bottom: none; }
+  .entry:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .box {
+    flex: 0 0 26px;
+    height: 26px;
+    border: 2px solid var(--muted);
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    font-weight: bold;
+    color: var(--done);
+  }
+  .entry[aria-pressed="true"] .box { border-color: var(--done); }
+  .entry[aria-pressed="true"] .name {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+
+  .hint {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0.8rem 1rem 1.5rem;
+  }
+
+  /* Schmale Bildschirme: Laschen, nur ein Abschnitt sichtbar */
+  @media (max-width: 720px) {
+    main { grid-template-columns: 1fr; padding: 0.6rem 1rem 1rem; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .panel h2 { display: none; }
+  }
+  /* Breite Bildschirme: Laschen ausblenden, alles nebeneinander */
+  @media (min-width: 721px) {
+    .tabs { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Cluedo – Notizblatt</h1>
+  <div class="toolbar">
+    <button class="btn" id="undo" disabled>↶ Rückgängig</button>
+    <button class="btn danger" id="reset">Zurücksetzen</button>
+    <button class="btn" id="dark" aria-pressed="false">🌙 Dunkel</button>
+    <button class="btn" id="big" aria-pressed="false">A+ Groß</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Kategorien">
+  <button class="tab" role="tab" data-tab="gaeste" aria-selected="true">Gäste</button>
+  <button class="tab" role="tab" data-tab="waffen" aria-selected="false">Waffen</button>
+  <button class="tab" role="tab" data-tab="raeume" aria-selected="false">Räume</button>
+</nav>
+
+<main id="main"></main>
+
+<p class="hint">Antippen markiert einen Eintrag als gesehen, nochmals antippen entfernt die Markierung. Strg+Z (bzw. Cmd+Z) macht die letzte Aktion rückgängig.</p>
+
+<script>
+  const DATA = {
+    gaeste: { title: "Gäste", items: ["Gatow", "Bloom", "Grün", "Porz", "Roth", "Weiss"] },
+    waffen: { title: "Waffen", items: ["Messer", "Leuchter", "Pistole", "Gift", "Trophäe", "Seil", "Keule", "Axt", "Hantel"] },
+    raeume: { title: "Räume", items: ["Halle", "Speisezimmer", "Küche", "Terrasse", "Observatorium", "Heimkino", "Wohnzimmer", "Wellnessraum", "Gästehaus"] }
+  };
+  const STORAGE_KEY = "cluedo-notizblatt-v1";
+  const MAX_UNDO = 50;
+
+  let checked = new Set(loadChecked());
+  let undoStack = [];
+  let activeTab = "gaeste";
+
+  const main = document.getElementById("main");
+  const undoBtn = document.getElementById("undo");
+
+  function loadChecked() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  }
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...checked])); } catch {}
+  }
+
+  function snapshot() {
+    undoStack.push([...checked]);
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    undoBtn.disabled = false;
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    checked = new Set(undoStack.pop());
+    undoBtn.disabled = undoStack.length === 0;
+    save();
+    render();
+  }
+
+  function toggle(id) {
+    snapshot();
+    if (checked.has(id)) checked.delete(id); else checked.add(id);
+    navigator.vibrate?.(15);
+    save();
+    render();
+  }
+
+  function render() {
+    main.innerHTML = "";
+    for (const [key, cat] of Object.entries(DATA)) {
+      const openCount = cat.items.filter(n => !checked.has(key + ":" + n)).length;
+      const panel = document.createElement("section");
+      panel.className = "panel" + (key === activeTab ? " active" : "");
+      panel.id = "panel-" + key;
+      panel.setAttribute("role", "tabpanel");
+
+      const h2 = document.createElement("h2");
+      h2.innerHTML = `${cat.title} <span class="count">${openCount}/${cat.items.length} offen</span>`;
+      panel.appendChild(h2);
+
+      for (const name of cat.items) {
+        const id = key + ":" + name;
+        const isChecked = checked.has(id);
+        const btn = document.createElement("button");
+        btn.className = "entry";
+        btn.setAttribute("aria-pressed", String(isChecked));
+        btn.innerHTML = `<span class="box" aria-hidden="true">${isChecked ? "✓" : ""}</span><span class="name"></span>`;
+        btn.querySelector(".name").textContent = name;
+        btn.addEventListener("click", () => toggle(id));
+        panel.appendChild(btn);
+      }
+      main.appendChild(panel);
+    }
+    renderTabs();
+  }
+
+  function renderTabs() {
+    document.querySelectorAll(".tab").forEach(tab => {
+      const key = tab.dataset.tab;
+      const cat = DATA[key];
+      const openCount = cat.items.filter(n => !checked.has(key + ":" + n)).length;
+      tab.textContent = `${cat.title} (${openCount}/${cat.items.length})`;
+      tab.setAttribute("aria-selected", String(key === activeTab));
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      activeTab = tab.dataset.tab;
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + activeTab));
+      renderTabs();
+    });
+  });
+
+  undoBtn.addEventListener("click", undo);
+
+  document.getElementById("reset").addEventListener("click", () => {
+    if (!checked.size) return;
+    if (!confirm("Alle Markierungen zurücksetzen?")) return;
+    snapshot();
+    checked = new Set();
+    save();
+    render();
+  });
+
+  const darkBtn = document.getElementById("dark");
+  const bigBtn = document.getElementById("big");
+  const prefs = JSON.parse(localStorage.getItem(STORAGE_KEY + "-prefs") || "{}");
+  if (prefs.dark ?? matchMedia("(prefers-color-scheme: dark)").matches) setDark(prefs.dark ?? true);
+  if (prefs.big) setBig(true);
+
+  function setDark(on) {
+    document.body.classList.toggle("dark", on);
+    darkBtn.setAttribute("aria-pressed", String(on));
+    savePrefs();
+  }
+  function setBig(on) {
+    document.body.classList.toggle("gross", on);
+    bigBtn.setAttribute("aria-pressed", String(on));
+    savePrefs();
+  }
+  function savePrefs() {
+    localStorage.setItem(STORAGE_KEY + "-prefs", JSON.stringify({
+      dark: document.body.classList.contains("dark"),
+      big: document.body.classList.contains("gross")
+    }));
+  }
+  darkBtn.addEventListener("click", () => setDark(!document.body.classList.contains("dark")));
+  bigBtn.addEventListener("click", () => setBig(!document.body.classList.contains("gross")));
+
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>
